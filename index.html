@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#c5ebd6" />
+  <title>BMO Companion</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2348b884'/%3E%3Crect x='12' y='14' width='76' height='54' rx='10' fill='%23c5ebd6' stroke='%23162e24' stroke-width='4'/%3E%3Ccircle cx='34' cy='38' r='5' fill='%23162e24'/%3E%3Ccircle cx='66' cy='38' r='5' fill='%23162e24'/%3E%3Cpath d='M 40 48 Q 50 58 60 48' stroke='%23162e24' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect x='20' y='78' width='18' height='6' rx='3' fill='%23162e24'/%3E%3Ccircle cx='72' cy='81' r='6' fill='%23e05252'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2348b884'/%3E%3Crect x='12' y='14' width='76' height='54' rx='10' fill='%23c5ebd6' stroke='%23162e24' stroke-width='4'/%3E%3Ccircle cx='34' cy='38' r='5' fill='%23162e24'/%3E%3Ccircle cx='66' cy='38' r='5' fill='%23162e24'/%3E%3Cpath d='M 40 48 Q 50 58 60 48' stroke='%23162e24' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect x='20' y='78' width='18' height='6' rx='3' fill='%23162e24'/%3E%3Ccircle cx='72' cy='81' r='6' fill='%23e05252'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bmo-screen: #c5ebd6;
+      --bmo-dark: #162e24;
+      --bmo-teal: #3a9d78;
+      --bmo-teal-light: #74c6a3;
+      --bmo-accent: #f4c430;
+      --bmo-danger: #e05252;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: var(--bmo-screen);
+      color: var(--bmo-dark);
+      font-family: 'Courier New', Courier, monospace;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .crt-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.07) 50%),
+        radial-gradient(circle, rgba(255,255,255,0) 65%, rgba(16, 40, 30, 0.22) 100%);
+      background-size: 100% 4px, 100% 100%;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      z-index: 20;
+      background: rgba(197, 235, 214, 0.9);
+      border-bottom: 2px solid rgba(22, 46, 36, 0.15);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .status-pills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      background: rgba(22, 46, 36, 0.1);
+      border: 2px solid var(--bmo-dark);
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-weight: bold;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .pill.active { background: var(--bmo-teal); color: #fff; }
+    .live-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #888; display: inline-block;
+    }
+    .live-dot.on { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+    #stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas#faceCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #cameraBox {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 200px;
+      height: 150px;
+      border: 4px solid var(--bmo-dark);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      display: none;
+      flex-direction: column;
+      z-index: 15;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+    }
+    #cameraBox.open { display: flex; }
+    #cameraBox video { width: 100%; height: 100%; object-fit: cover; }
+    .cam-actions {
+      position: absolute;
+      bottom: 6px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+    .cam-actions button {
+      background: rgba(22, 46, 36, 0.85);
+      color: #fff;
+      border: 1px solid #fff;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    #speechBubble {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 88%;
+      background: rgba(255, 255, 255, 0.92);
+      border: 3px solid var(--bmo-dark);
+      border-radius: 16px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: center;
+      z-index: 15;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      max-height: 95px;
+      overflow-y: auto;
+    }
+    footer {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 10px 8px;
+      background: #b2dfc7;
+      border-top: 3px solid var(--bmo-dark);
+      z-index: 20;
+      gap: 5px;
+    }
+    .dock-btn {
+      background: var(--bmo-screen);
+      border: 3px solid var(--bmo-dark);
+      border-radius: 14px;
+      padding: 8px 8px;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 12px;
+      color: var(--bmo-dark);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 56px;
+    }
+    .dock-btn:active { transform: scale(0.95); }
+    .dock-btn.mic-main {
+      background: var(--bmo-accent);
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    .dock-btn.mic-main.live-active {
+      background: var(--bmo-danger);
+      color: #fff;
+    }
+    .drawer {
+      position: fixed;
+      inset: 0;
+      background: rgba(22, 46, 36, 0.55);
+      display: none;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 40;
+    }
+    .drawer.open { display: flex; }
+    .drawer-card {
+      background: var(--bmo-screen);
+      border-top: 4px solid var(--bmo-dark);
+      border-left: 4px solid var(--bmo-dark);
+      border-right: 4px solid var(--bmo-dark);
+      border-radius: 22px 22px 0 0;
+      width: 100%;
+      max-width: 720px;
+      max-height: 84vh;
+      overflow-y: auto;
+      padding: 18px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 2px solid var(--bmo-dark);
+      padding-bottom: 8px;
+    }
+    .close-btn {
+      background: var(--bmo-danger);
+      color: #fff;
+      border: 2px solid var(--bmo-dark);
+      border-radius: 10px;
+      padding: 4px 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .section-box {
+      background: rgba(255,255,255,0.65);
+      border: 2px solid var(--bmo-dark);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    input[type="text"], input[type="password"], input[type="number"], input[type="time"], input[type="date"], select {
+      padding: 8px 10px;
+      border: 2px solid var(--bmo-dark);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+      flex: 1;
+      min-width: 110px;
+    }
+    button.action {
+      background: var(--bmo-teal);
+      color: #fff;
+      border: 2px solid var(--bmo-dark);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.action.alt { background: var(--bmo-accent); color: var(--bmo-dark); }
+    ul.item-list { list-style: none; margin-top: 8px; }
+    ul.item-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-bottom: 1px dashed rgba(22,46,36,0.3);
+      font-size: 13px;
+    }
+    ul.item-list li.done span { text-decoration: line-through; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <div class="crt-overlay"></div>
+
+  <header>
+    <div class="status-pills">
+      <div class="pill" id="brainPill" onclick="openDrawer('settingsDrawer')">
+        <span class="live-dot" id="liveDot"></span>
+        <span id="brainLabel">Gemini Live</span>
+      </div>
+      <div class="pill" id="studyBadge" onclick="toggleStudyGlasses()">
+        🤓 Study: OFF
+      </div>
+      <div class="pill" id="pomoPill" onclick="openDrawer('studyDrawer')">
+        ⏱️ 25:00
+      </div>
+    </div>
+    <div class="status-pills">
+      <div class="pill" onclick="openDrawer('calendarDrawer')">
+        📅 <span id="calCount">0</span> Events
+      </div>
+      <div class="pill" onclick="addWater(1)">
+        💧 <span id="waterCount">0</span>/8
+      </div>
+      <div class="pill" onclick="openDrawer('settingsDrawer')">⚙️ Setup</div>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="faceCanvas"></canvas>
+
+    <div id="cameraBox">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div class="cam-actions">
+        <button onclick="flipCamera()">🔄 Flip</button>
+        <button onclick="snapPhoto()">📸 Snap</button>
+        <button onclick="toggleCamera(false)">✖</button>
+      </div>
+    </div>
+
+    <div id="speechBubble">Tap ⚙️ Setup to paste your API key, or 📅 Schedule to sync your calendar!</div>
+  </main>
+
+  <footer>
+    <button class="dock-btn" onclick="toggleCamera()">👀<span>Eyes</span></button>
